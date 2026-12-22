@@ -1,5 +1,61 @@
 # Changelog
 
+## [1.15.4a4](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.4a4) (2026-10-20)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.4a3...1.15.4a4)
+
+**Merged pull requests:**
+
+- refactor: move the agent-protocol code to the shared server layout [\#165](https://github.com/OpenVoiceOS/ovos-tts-server/pull/165) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.4a3](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.4a3) (2026-10-20)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.4a2...1.15.4a3)
+
+**Merged pull requests:**
+
+- docs: add the AI agents page for MCP and UTCP [\#172](https://github.com/OpenVoiceOS/ovos-tts-server/pull/172) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.4a2](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.4a2) (2026-10-20)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.4a1...1.15.4a2)
+
+**Merged pull requests:**
+
+- test\(mcp\): assert the synthesized audio in the end2end MCP tests [\#164](https://github.com/OpenVoiceOS/ovos-tts-server/pull/164) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.4a1](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.4a1) (2026-10-20)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.3a3...1.15.4a1)
+
+**Merged pull requests:**
+
+- fix\(utcp\): return synthesized audio as JSON so UTCP clients can call it [\#163](https://github.com/OpenVoiceOS/ovos-tts-server/pull/163) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.3a3](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.3a3) (2026-10-20)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.3a2...1.15.3a3)
+
+**Merged pull requests:**
+
+- build: set agent-protocol dependency floors and drop the caps [\#162](https://github.com/OpenVoiceOS/ovos-tts-server/pull/162) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.3a2](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.3a2) (2026-10-20)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.3a1...1.15.3a2)
+
+**Merged pull requests:**
+
+- test: pin the elevenlabs SDK below 3 in the test extra [\#161](https://github.com/OpenVoiceOS/ovos-tts-server/pull/161) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.3a1](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.3a1) (2026-10-19)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.2a1...1.15.3a1)
+
+**Merged pull requests:**
+
+- fix\(polly\): serve DescribeVoices so the Polly plugin can list voices [\#167](https://github.com/OpenVoiceOS/ovos-tts-server/pull/167) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.15.2a1](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.2a1) (2026-09-16)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.1a2...1.15.2a1)

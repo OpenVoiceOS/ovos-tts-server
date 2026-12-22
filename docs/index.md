@@ -29,6 +29,7 @@ HTTP response (audio file / bytes / base64 JSON, per vendor)
 | GET | `/status` | Plugin name, supported languages, default voice/model |
 | GET | `/v2/synthesize?utterance=<text>[&lang=...][&voice=...]` | Primary synthesis endpoint, returns WAV audio |
 | GET | `/synthesize/<utterance>` | Legacy path-based synthesis endpoint |
+| GET | `/v2/synthesize/json?utterance=<text>[&lang=...][&voice=...]` | Same as `/v2/synthesize`, but returns JSON `{"mime_type", "phonemes", "data"}`: the audio file as base64 and its MIME type. The body is streamed. The UTCP manual points here. |
 
 The server forwards extra query parameters to the plugin as synthesis options.
 
@@ -56,13 +57,15 @@ The server registers drop-in compatibility endpoints for popular cloud TTS APIs 
 All defined in `ovos_tts_server/__init__.py`:
 
 - **`TTSEngineWrapper`**: loads and wraps a TTS plugin for dependency injection. Exposes `synthesize()`, `voices`, and `langs`.
-- **`create_app(tts_engine) -> FastAPI`**: factory that builds the FastAPI app, wires the native endpoints and every compat router, and enables permissive CORS.
-- **`start_tts_server(tts_plugin, cache=False) -> (FastAPI, TTSEngineWrapper)`**: top-level entry point used by `__main__`. Constructs the wrapper and the app.
+- **`create_app(tts_engine, enable_mcp=False) -> FastAPI`**: factory that builds the FastAPI app, wires the native endpoints, every compat router and `GET /utcp`, enables permissive CORS, and mounts `/mcp` when `enable_mcp` is true.
+- **`start_tts_server(tts_plugin, cache=False, enable_mcp=False, lang=None) -> (FastAPI, TTSEngineWrapper)`**: top-level entry point used by `__main__`. Constructs the wrapper and the app.
+
+The agent protocols live in two modules: `ovos_tts_server/mcp_server.py` (`build_mcp`, `mount_mcp`) and `ovos_tts_server/utcp.py` (`build_utcp_manual`, `make_utcp_router`). See [ai-agents.md](ai-agents.md).
 
 ## Entry point
 
 ```bash
-ovos-tts-server --engine <plugin_name> [--host 0.0.0.0] [--port 9666] [--cache] [--lang en-us]
+ovos-tts-server --engine <plugin_name> [--host 0.0.0.0] [--port 9666] [--cache] [--lang en-us] [--mcp]
 ```
 
 `__main__.py` parses the CLI, calls `start_tts_server(...)`, and runs the app with `uvicorn`.
@@ -76,3 +79,4 @@ The server allows all origins unconditionally (`CORSMiddleware(allow_origins=["*
 - [API Compatibility Reference](api-compatibility.md): every vendor prefix, endpoint, parameter, and SDK snippet
 - [Voice & Language Configuration](configuration.md): how a request maps to the plugin
 - [Audio Format Conversion](audio-formats.md): `convert_audio()` and the `[audio]` extra
+- [AI agents (MCP and UTCP)](ai-agents.md): the `/mcp` and `/utcp` endpoints, with recipes

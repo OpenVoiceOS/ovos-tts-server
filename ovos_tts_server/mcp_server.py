@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, Any, Dict, Optional
 from starlette.concurrency import run_in_threadpool
 
 from ovos_tts_server.audio_utils import audio_mime_type
+from ovos_tts_server.request_files import request_files
 from ovos_tts_server.version import __version__
 
 if TYPE_CHECKING:
@@ -90,7 +91,8 @@ def build_mcp(engine: "TTSEngineWrapper") -> "FastMCP":
             A dict with keys:
             - ``mime_type``: MIME type of the audio file, e.g. ``"audio/wav"``
             - ``data``: base64-encoded audio bytes
-            - ``path``: absolute path to the audio file on the server
+            - ``path``: absolute path to the audio file on the server, or null
+              when a TTS transformer made the audio
             - ``phonemes``: phoneme string returned by the engine, or null
         """
         if not text or not text.strip():
@@ -102,18 +104,19 @@ def build_mcp(engine: "TTSEngineWrapper") -> "FastMCP":
         if lang:
             kwargs["lang"] = lang
 
-        audio_path, phonemes = await run_in_threadpool(engine.synthesize, text, **kwargs)
-
         def _read_audio() -> bytes:
             with open(audio_path, "rb") as fh:
                 return fh.read()
 
-        audio_bytes = await run_in_threadpool(_read_audio)
+        # The MCP session can outlive the HTTP request, so the files are removed here.
+        with request_files():
+            audio_path, phonemes = await run_in_threadpool(engine.synthesize, text, **kwargs)
+            audio_bytes = await run_in_threadpool(_read_audio)
 
         return {
             "mime_type": audio_mime_type(audio_path),
             "data": base64.b64encode(audio_bytes).decode("ascii"),
-            "path": str(audio_path),
+            "path": str(audio_path) if os.path.exists(audio_path) else None,
             "phonemes": phonemes,
         }
 

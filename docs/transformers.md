@@ -3,7 +3,7 @@
 The server can run OVOS transformer plugins around synthesis. Both hooks live in the engine wrapper, so every surface gets them: native endpoints, all vendor-compat routers, the websocket streaming routes, MCP, and UTCP.
 
 - **Dialog transformers** rewrite the utterance text before synthesis.
-- **TTS transformers** post-process the synthesized audio before the server serves it. They run on a temporary copy. The plugin's audio cache is never mutated, so cache hits never serve pre-transformed audio.
+- **TTS transformers** post-process the synthesized audio before the server serves it. They run on a temporary copy, which the server removes when the request ends. The plugin's audio cache is never mutated, so cache hits never serve pre-transformed audio.
 
 ## Configuration
 

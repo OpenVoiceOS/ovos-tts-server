@@ -2,7 +2,6 @@ import base64
 import json
 import os
 import shutil
-import tempfile
 from typing import Optional, Tuple
 from fastapi import FastAPI, Request, Response
 from starlette.background import BackgroundTask
@@ -15,6 +14,7 @@ from ovos_plugin_manager.tts import load_tts_plugin
 from ovos_config import Configuration
 
 from ovos_tts_server.audio_utils import audio_mime_type
+from ovos_tts_server.request_files import RequestFilesMiddleware, make_request_dir
 
 _B64_SLICE = 3 * 256 * 1024
 
@@ -99,11 +99,11 @@ class TTSEngineWrapper:
 
         The engine returns a path into its cache; transforming a copy keeps
         cached audio pristine so later requests are not served already
-        transformed (or repeatedly re-transformed) files.
+        transformed (or repeatedly re-transformed) files. The copy has its own
+        directory, because a transformer can write its result beside its input.
         """
         ext = os.path.splitext(audio_path)[1] or ".wav"
-        with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as f:
-            tmp_path = f.name
+        tmp_path = os.path.join(make_request_dir(), f"speech{ext}")
         shutil.copy(audio_path, tmp_path)
         transformed, _ = self.tts_transformers.transform(tmp_path)
         return transformed
@@ -123,6 +123,7 @@ def create_app(tts_engine: TTSEngineWrapper, enable_mcp: bool = False) -> FastAP
     """
     app = FastAPI(title="OVOS TTS Server")
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+    app.add_middleware(RequestFilesMiddleware)
 
     @app.get("/status")
     def status() -> dict:

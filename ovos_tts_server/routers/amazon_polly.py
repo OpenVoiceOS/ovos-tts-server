@@ -7,6 +7,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from ovos_tts_server.audio_utils import convert_audio
+from ovos_tts_server.routers.elevenlabs import encode_audio
 
 
 class PollyRequest(BaseModel):
@@ -112,8 +113,7 @@ def make_amazon_polly_router(engine) -> APIRouter:
     """Create Amazon Polly-compatible router."""
     router = APIRouter(prefix="/amazon-polly", tags=["amazon-polly"])
 
-    _FMT_MAP = {"mp3": "mp3", "ogg_vorbis": "ogg", "pcm": "wav", "json": "mp3"}
-    _MIME_MAP = {"mp3": "audio/mpeg", "ogg_vorbis": "audio/ogg", "pcm": "audio/pcm", "json": "audio/mpeg"}
+    _FMT_MAP = {"mp3": "mp3", "ogg_vorbis": "ogg", "json": "mp3"}
 
     @router.get("/v1/voices", response_model=PollyVoicesResponse)
     def describe_voices(
@@ -185,10 +185,12 @@ def make_amazon_polly_router(engine) -> APIRouter:
         if request.LanguageCode:
             synth_kwargs["lang"] = request.LanguageCode
 
-        fmt = _FMT_MAP.get(request.OutputFormat, "mp3")
         audio_path, _ = engine.synthesize(request.Text, **synth_kwargs)
-        audio_bytes, _ = convert_audio(audio_path, fmt)
-        mime = _MIME_MAP.get(request.OutputFormat, "audio/mpeg")
+        if request.OutputFormat == "pcm":
+            audio_bytes, mime = encode_audio(audio_path, f"pcm_{request.SampleRate or 16000}")
+        else:
+            audio_bytes, mime = convert_audio(
+                audio_path, _FMT_MAP.get(request.OutputFormat, "mp3"))
         return Response(content=audio_bytes, media_type=mime)
 
     return router

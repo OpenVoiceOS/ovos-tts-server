@@ -5,6 +5,8 @@ from typing import Optional
 from fastapi import APIRouter, Query
 from fastapi.responses import Response
 
+from ovos_tts_server.audio_utils import audio_mime_type
+
 
 def make_coqui_router(engine) -> APIRouter:
     """Create Coqui TTS-compatible router.
@@ -31,7 +33,7 @@ def make_coqui_router(engine) -> APIRouter:
             language_id: Optional language identifier mapped to lang kwarg.
 
         Returns:
-            WAV audio response.
+            The audio file of the engine, WAV for most plugins.
         """
         synth_kwargs = {}
         if speaker_id:
@@ -42,6 +44,6 @@ def make_coqui_router(engine) -> APIRouter:
         audio_path, _ = engine.synthesize(text, **synth_kwargs)
         with open(audio_path, "rb") as f:
             audio_bytes = f.read()
-        return Response(content=audio_bytes, media_type="audio/wav")
+        return Response(content=audio_bytes, media_type=audio_mime_type(audio_path))
 
     return router

@@ -211,7 +211,7 @@ Query parameters:
 | `speaker_id` | str | Mapped to `voice=` |
 | `language_id` | str | Mapped to `lang=` |
 
-Always returns `audio/wav` (no format conversion).
+Returns the file of the engine with its own type, `audio/wav` for most plugins (no format conversion).
 
 ```bash
 curl "http://localhost:9666/coqui/api/tts?text=hello%20world&language_id=en" -o out.wav
@@ -238,13 +238,13 @@ JSON body (Google `SynthesizeSpeech` shape):
 | `voice.languageCode` | Default `en-US`, mapped to `lang=` |
 | `voice.name` | Mapped to `voice=` |
 | `voice.ssmlGender` | Accepted, not forwarded |
-| `audioConfig.audioEncoding` | `MP3`→mp3, `LINEAR16`→wav, `OGG_OPUS`→ogg, `MULAW`/`ALAW`→wav |
+| `audioConfig.audioEncoding` | `MP3`→mp3, `LINEAR16`→wav, `OGG_OPUS`→opus, `MULAW`/`ALAW`→wav |
 | `audioConfig.speakingRate` / `pitch` / `volumeGainDb` / `sampleRateHertz` | Accepted, not forwarded |
 
 Response is JSON with the audio as base64 in `audioContent` (matching Google's API):
 
 ```json
-{ "audioContent": "<base64-encoded audio>" }
+{ "audioContent": "<base64-encoded audio>", "audioConfig": { "audioEncoding": "MP3" } }
 ```
 
 ```bash
@@ -354,7 +354,7 @@ is no canonical Python SDK; clients hand-roll HTTP.
 | :--- | :--- | :--- |
 | GET | `/marytts/locales` | Newline-separated supported locales |
 | GET | `/marytts/voices` | Newline-separated voices (`name locale gender plugin`) |
-| GET/POST | `/marytts/process` | Synthesize, returns `audio/wav` |
+| GET/POST | `/marytts/process` | Synthesize, returns the file of the engine, `audio/wav` for most plugins |
 
 **Root-path aliases.** MaryTTS predates modern API gateways and is widely used by
 assistive software that hardcodes bare paths, so the same three endpoints are

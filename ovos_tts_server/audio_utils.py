@@ -4,7 +4,11 @@ import os
 import subprocess
 import tempfile
 import wave
+from contextlib import contextmanager
 from typing import Tuple
+
+from fastapi import HTTPException, status
+from ovos_utils.log import LOG
 
 # Fixed here because ``mimetypes`` answers these differently per platform
 # (``audio/x-wav`` for .wav, nothing for .ogg without /etc/mime.types).
@@ -28,6 +32,18 @@ def audio_mime_type(path: str) -> str:
     return (_AUDIO_FILE_MIME_TYPES.get(ext)
             or mimetypes.guess_type(path)[0]
             or "application/octet-stream")
+
+
+@contextmanager
+def _needs_ffmpeg():
+    """Answer 501 when ffmpeg is not installed. pydub starts ffmpeg and ffprobe too."""
+    try:
+        yield
+    except FileNotFoundError as err:
+        if err.filename not in ("ffmpeg", "ffprobe"):
+            raise
+        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED,
+                            "This server cannot convert audio: ffmpeg is not installed.") from err
 
 
 def _is_wav(path: str) -> bool:
@@ -61,14 +77,15 @@ def _ensure_wav(path: str) -> Tuple[str, bool]:
     tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
     tmp.close()
     try:
-        try:
-            from pydub import AudioSegment
-            AudioSegment.from_file(path).export(tmp.name, format="wav")
-        except ImportError:
-            subprocess.run(
-                ["ffmpeg", "-y", "-loglevel", "error", "-i", path, tmp.name],
-                check=True,
-            )
+        with _needs_ffmpeg():
+            try:
+                from pydub import AudioSegment
+                AudioSegment.from_file(path).export(tmp.name, format="wav")
+            except ImportError:
+                subprocess.run(
+                    ["ffmpeg", "-y", "-loglevel", "error", "-i", path, tmp.name],
+                    check=True,
+                )
     except Exception:
         os.remove(tmp.name)
         raise
@@ -85,6 +102,9 @@ def convert_audio(wav_path: str, fmt: str) -> Tuple[bytes, str]:
 
     Returns:
         Tuple of (audio_bytes, mime_type). Falls back to WAV on ImportError.
+
+    Raises:
+        HTTPException: 501 when the conversion needs ffmpeg and it is missing.
     """
     fmt = fmt.lower()
     src_path, is_temp = _ensure_wav(wav_path)
@@ -101,10 +121,13 @@ def convert_audio(wav_path: str, fmt: str) -> Tuple[bytes, str]:
             audio = AudioSegment.from_wav(src_path)
             buf = io.BytesIO()
             pydub_fmt = "mp3" if fmt == "mp3" else fmt
-            audio.export(buf, format=pydub_fmt)
+            with _needs_ffmpeg():
+                audio.export(buf, format=pydub_fmt)
             mime = _AUDIO_MIME_TYPES.get(fmt, f"audio/{fmt}")
             return buf.getvalue(), mime
         except ImportError:
+            LOG.warning(f"The client asked for {fmt} and gets WAV: pydub cannot be "
+                        "imported. Install ovos-tts-server[audio].")
             return wav_bytes, "audio/wav"
     finally:
         if is_temp:

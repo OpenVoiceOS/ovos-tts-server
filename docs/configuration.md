@@ -51,7 +51,7 @@ The server does not read `tts.module`: only `--engine` selects the plugin.
 | `tts.<plugin>.voice` | none | Given to the plugin. `GET /status` shows it as `default_voice`. |
 | `tts.<plugin>.model` | none | Given to the plugin. `GET /status` shows it as `default_model`. |
 | `tts.<plugin>.persist_cache` | set by the server | The server replaces it with the value of `--cache`. |
-| `lang` | from `ovos-config` | Used when no `--lang` and no plugin `lang` exist. |
+| `lang` | from `ovos-config` | Used when no `--lang` and no plugin `lang` exist, and the plugin sets no default. |
 | `dialog_transformers` | none | See [Transformer pipelines](transformers.md). |
 | `tts_transformers` | none | See [Transformer pipelines](transformers.md). |
 
@@ -61,8 +61,9 @@ The server takes its default language from the first of these that has a value:
 
 1. `--lang`
 2. `tts.<plugin>.lang`
-3. the global `lang` key
-4. the code `mul`
+3. the default language that the plugin writes into its block. `ovos-tts-plugin-espeakng` writes `en-us`.
+4. the global `lang` key
+5. the code `mul`
 
 `GET /status` shows this value as `default_lang`. The `langs` list holds the languages that the plugin reports.
 When the plugin reports none, the list holds only the default language.

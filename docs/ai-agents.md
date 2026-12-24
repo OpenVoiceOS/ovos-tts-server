@@ -83,23 +83,31 @@ url = "http://localhost:9666/mcp"
 
 [ovos-tool-adapters](https://github.com/OpenVoiceOS/ovos-tool-adapters) makes an OpenVoiceOS toolbox
 from an MCP or UTCP server.
+A loop engine of [ovos-agentic-loop](https://github.com/OpenVoiceOS/ovos-agentic-loop) gives the toolbox to the persona.
 
 ```bash
-uv pip install --prerelease=allow "ovos-tool-adapters[mcp,utcp]"
+uv pip install --prerelease=allow "ovos-persona>=0.8.0a1" ovos-agentic-loop "ovos-tool-adapters[mcp,utcp]" ovos-openai-plugin
 ```
 
-The command selects the prerelease, because the stable release does not support the UTCP 1.x client.
+The command selects the prerelease, because the stable releases cannot run a loop with these toolboxes.
 
-For MCP, add this to the persona file:
+For MCP, use a persona file like this one. The toolbox settings go inside the section of the loop.
+Set `api_url` and `model` for your language model:
 
 ```json
 {
-  "toolboxes": ["ovos-mcp-toolbox"],
-  "ovos-mcp-toolbox": {"transport": "http", "url": "http://localhost:9666/mcp", "timeout": 30}
+  "name": "speaker",
+  "handlers": ["ovos-native-toolcall-loop"],
+  "ovos-native-toolcall-loop": {
+    "brain": "ovos-chat-openai-plugin",
+    "ovos-chat-openai-plugin": {"api_url": "http://localhost:8081/v1", "model": "<your model>"},
+    "toolboxes": ["ovos-mcp-toolbox"],
+    "ovos-mcp-toolbox": {"transport": "http", "url": "http://localhost:9666/mcp", "timeout": 30}
+  }
 }
 ```
 
-For UTCP, the server needs no `--mcp`:
+For UTCP, the server needs no `--mcp`. Replace the last two keys of the loop section with these:
 
 ```json
 {
@@ -115,6 +123,8 @@ For UTCP, the server needs no `--mcp`:
   }
 }
 ```
+
+The [technical manual](https://openvoiceos.github.io/beta-technical-manual/ai-agent-persona-uses-tools/) shows the full setup.
 
 ## Your own UTCP client
 
@@ -205,7 +215,8 @@ Each tool returns JSON, because a UTCP client reads another answer as text.
 ## Behind a reverse proxy
 
 - Forward the original `Host` header. In nginx: `proxy_set_header Host $host;`.
-- The server takes `https` from `X-Forwarded-Proto` only from a trusted address, by default `127.0.0.1`.
+- The server takes `https` from `X-Forwarded-Proto` only from a trusted address.
+  By default, that is the loopback address of the same machine.
   For a proxy on another machine, set `FORWARDED_ALLOW_IPS` to its address before you start the server.
 - Serve the server at the root of its host name. The manual does not include a path prefix.
 

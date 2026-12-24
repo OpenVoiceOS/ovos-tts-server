@@ -64,8 +64,8 @@ curl http://localhost:9666/status
 | `plugin` | The name of the loaded plugin |
 | `langs` | The languages that the plugin reports |
 | `default_lang` | The default language of the server |
-| `default_model` | The `model` key of the plugin block, or `null` |
-| `default_voice` | The `voice` key of the plugin block, or `null` |
+| `default_model` | The `model` key of the plugin block, or the default that the plugin sets there, or `null` |
+| `default_voice` | The `voice` key of the plugin block, or the default that the plugin sets there, or `null` |
 
 ## Browser access and authentication
 

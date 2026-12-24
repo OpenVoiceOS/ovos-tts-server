@@ -168,10 +168,10 @@ The answer is JSON: `{"audioContent": "<base64 audio>"}`.
 | `voice.name` | none | Goes to the plugin as `voice` |
 | `voice.ssmlGender` | none | Ignored |
 | `audioConfig.audioEncoding` | `MP3` | The output format, see below |
-| `audioConfig.speakingRate` | none | Ignored |
-| `audioConfig.pitch` | none | Ignored |
-| `audioConfig.volumeGainDb` | none | Ignored |
-| `audioConfig.sampleRateHertz` | none | Ignored |
+| `audioConfig.speakingRate` | none | Ignored. Values outside 0.25 to 4.0 give an error. |
+| `audioConfig.pitch` | none | Ignored. Values outside -20 to 20 give an error. |
+| `audioConfig.volumeGainDb` | none | Ignored. Values outside -96 to 16 give an error. |
+| `audioConfig.sampleRateHertz` | none | Ignored. A value of 0 or less gives an error. |
 
 <!-- check: map google_tts.py _FMT_MAP -->
 | `audioEncoding` | Output |
@@ -422,8 +422,8 @@ curl -X POST -H "Content-Type: application/json" \
 | `voice` | none | Goes to the plugin as `voice` |
 | `output_format` | `mp3` | The output format |
 | `quality` | none | Ignored |
-| `speed` | none | Ignored |
-| `sample_rate` | none | Ignored |
+| `speed` | none | Ignored. Values outside 0.1 to 5.0 give an error. |
+| `sample_rate` | none | Ignored. Values outside 8000 to 48000 give an error. |
 
 <!-- check: map playht.py _FORMAT_MAP -->
 | `output_format` | Output |

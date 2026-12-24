@@ -24,6 +24,8 @@ A TTS plugin writes one format, usually WAV or MP3.
 uv pip install --prerelease=allow "ovos-tts-server[audio]"
 ```
 
+The command selects the prerelease, because the stable release cannot convert plugin audio that is not WAV.
+
 The `audio` extra installs `pydub`. Install the `ffmpeg` program too: `pydub` uses it for compressed formats.
 Without `pydub`, a request for a compressed format gets WAV audio.
 The content type is then `audio/wav`, except on the Polly route, which keeps the type of the requested format.

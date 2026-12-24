@@ -15,7 +15,7 @@ This page shows how to run the server in a container, with the plugin that you w
 Run this in a clone of the repository:
 
 ```bash
-docker compose up --build
+docker compose up --build --wait
 curl "http://localhost:8080/v2/synthesize?utterance=hello" -o hello.wav
 ```
 

@@ -56,10 +56,17 @@ class GoogleTTSRequest(BaseModel):
     audioConfig: GoogleTTSAudioConfig = Field(default_factory=GoogleTTSAudioConfig)
 
 
+class GoogleTTSAudioMetadata(BaseModel):
+    """What the audio of a response is."""
+
+    audioEncoding: str
+
+
 class GoogleTTSResponse(BaseModel):
     """Response from POST /v1/text:synthesize."""
 
     audioContent: str  # base64-encoded audio
+    audioConfig: GoogleTTSAudioMetadata  # Google has it in v1beta1 only
 
 
 def make_google_tts_router(engine) -> APIRouter:
@@ -69,10 +76,11 @@ def make_google_tts_router(engine) -> APIRouter:
     _FMT_MAP = {
         "MP3": "mp3",
         "LINEAR16": "wav",
-        "OGG_OPUS": "ogg",
+        "OGG_OPUS": "opus",
         "MULAW": "wav",
         "ALAW": "wav",
     }
+    _ENCODINGS = {"mp3": "MP3", "opus": "OGG_OPUS"}
 
     @router.post("/v1/text:synthesize", response_model=GoogleTTSResponse)
     def synthesize(
@@ -97,7 +105,10 @@ def make_google_tts_router(engine) -> APIRouter:
 
         fmt = _FMT_MAP.get(request.audioConfig.audioEncoding, "mp3")
         audio_path, _ = engine.synthesize(utterance, **synth_kwargs)
-        audio_bytes, _ = convert_audio(audio_path, fmt)
-        return GoogleTTSResponse(audioContent=base64.b64encode(audio_bytes).decode())
+        audio_bytes, mime = convert_audio(audio_path, fmt)
+        encoding = "LINEAR16" if mime == "audio/wav" else _ENCODINGS[fmt]
+        return GoogleTTSResponse(
+            audioContent=base64.b64encode(audio_bytes).decode(),
+            audioConfig=GoogleTTSAudioMetadata(audioEncoding=encoding))
 
     return router

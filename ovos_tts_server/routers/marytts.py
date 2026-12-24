@@ -20,6 +20,8 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from ovos_tts_server.audio_utils import audio_mime_type
+
 
 class MaryTTSInput(BaseModel):
     """Pydantic model for validating MaryTTS /process API requests."""
@@ -103,7 +105,7 @@ def _register_marytts_routes(router: APIRouter, engine) -> None:
                 detail="the TTS engine produced no audio; GET /locales and "
                        "GET /voices list what it supports",
             )
-        return FileResponse(audio_path, media_type="audio/wav")
+        return FileResponse(audio_path, media_type=audio_mime_type(audio_path))
 
 
 def make_marytts_router(engine) -> APIRouter:

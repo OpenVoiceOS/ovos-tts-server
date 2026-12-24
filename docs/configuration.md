@@ -18,7 +18,7 @@ The plugin is configured exactly as it would be inside an assistant, through `my
 }
 ```
 
-`TTSEngineWrapper` loads the plugin named by `module` (or the `--engine` flag) and passes its config block to the plugin. The `--cache` flag sets `persist_cache` so the server keeps generated audio on disk across requests.
+`TTSEngineWrapper` loads the plugin named by the `--engine` flag and passes its config block to the plugin. The server does not read `module`. The `--cache` flag sets `persist_cache` so the server keeps generated audio on disk across requests.
 
 ## How voice and language flow to the plugin
 

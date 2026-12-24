@@ -1,54 +1,100 @@
-# Voice & Language Configuration
+# Configuration
 
-This page explains how a TTS request becomes a call to your plugin, and how the server resolves voices and languages.
+<!-- agent-hint
+covers: command line options, mycroft.conf keys, voice and language of a request, and the audio cache
+source: ovos_tts_server/__main__.py, ovos_tts_server/__init__.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/http-api.md
+-->
 
-## Plugin configuration
+This page tells you how to start the server and how to configure its plugin.
+It also shows which voice and language a request gets.
 
-The plugin is configured exactly as it would be inside an assistant, through `mycroft.conf`. The server reads the `tts` section at startup:
+## Command line
+
+```bash
+ovos-tts-server --engine ovos-tts-plugin-espeakng --host 127.0.0.1 --lang pt-PT
+```
+
+<!-- check: cli -->
+| Option | Default | Effect |
+| :--- | :--- | :--- |
+| `--engine` | none | The TTS plugin to load. The server cannot start without it. |
+| `--port` | `9666` | The port to listen on. |
+| `--host` | `0.0.0.0` | The address to listen on. |
+| `--cache` | off | Keep the audio files on disk after a restart. |
+| `--lang` | none | The language of the plugin. It replaces the `lang` key of the plugin block. |
+| `--mcp` | off | Serve MCP at `/mcp`. It needs the `mcp` extra. |
+
+## The plugin block
+
+The server reads the configuration with `ovos-config`, as an OpenVoiceOS device does.
+The user file is `~/.config/mycroft/mycroft.conf`, or `$XDG_CONFIG_HOME/mycroft/mycroft.conf`.
 
 ```json
 {
   "tts": {
-    "module": "ovos-tts-plugin-piper",
-    "ovos-tts-plugin-piper": {
-      "model": "alan-low",
-      "lang": "en-us"
+    "ovos-tts-plugin-espeakng": {
+      "voice": "m1"
     }
   }
 }
 ```
 
-`TTSEngineWrapper` loads the plugin named by `module` (or the `--engine` flag) and passes its config block to the plugin. The `--cache` flag sets `persist_cache` so the server keeps generated audio on disk across requests.
+The server gives the plugin the block with the name of `--engine`. The keys in the block belong to the plugin.
+The server does not read `tts.module`: only `--engine` selects the plugin.
 
-## How voice and language flow to the plugin
+| Key | Default | Effect |
+| :--- | :--- | :--- |
+| `tts.<plugin>.lang` | none | The default language of the server. `--lang` replaces it. |
+| `tts.<plugin>.voice` | none | Given to the plugin. `GET /status` shows it as `default_voice`. |
+| `tts.<plugin>.model` | none | Given to the plugin. `GET /status` shows it as `default_model`. |
+| `tts.<plugin>.persist_cache` | set by the server | The server replaces it with the value of `--cache`. |
+| `lang` | from `ovos-config` | Used when no `--lang` and no plugin `lang` exist. |
+| `dialog_transformers` | none | See [Transformer pipelines](transformers.md). |
+| `tts_transformers` | none | See [Transformer pipelines](transformers.md). |
 
-Each compat router translates its vendor-specific parameters into `voice=` and `lang=` keyword arguments, which it forwards to the plugin:
+## Default language
 
-```
-vendor request → router → engine.synthesize(text, voice=..., lang=...) → plugin
-```
+The server takes its default language from the first of these that has a value:
 
-For example, Coqui's `speaker_id`/`language_id`, Google's `voice.name`/`voice.languageCode`, Polly's `VoiceId`/`LanguageCode`, and Azure's SSML `<voice name=...>` / `xml:lang=...` all collapse to the same two kwargs. The server accepts parameters a plugin can't act on (speed, pitch, model id, and others) for wire-compatibility and ignores them. [api-compatibility.md](api-compatibility.md) tabulates the per-vendor mappings.
+1. `--lang`
+2. `tts.<plugin>.lang`
+3. the global `lang` key
+4. the code `mul`
 
-On the native endpoints (`/synthesize/{utterance}`, `/v2/synthesize`), the server forwards any extra query parameter verbatim to the plugin, so plugin-specific options work without a dedicated mapping.
+`GET /status` shows this value as `default_lang`. The `langs` list holds the languages that the plugin reports.
+When the plugin reports none, the list holds only the default language.
 
-## `TTSEngineWrapper.synthesize`
+## Voice and language of a request
 
-```python
-TTSEngineWrapper.synthesize(utterance: str, **kwargs) -> Tuple[str, Optional[str]]
-```
+The native endpoints pass each extra query parameter to the plugin as a synthesis option.
+The compatibility routes change their own parameters into the options `voice` and `lang`.
 
-Validates SSML, calls the plugin, and returns `(wav_path, phonemes_or_None)`. It forwards `kwargs` (typically `voice=` and `lang=`) to the plugin. The WAV file then passes to [`convert_audio()`](audio-formats.md) when a request asks for a non-WAV output format.
+`ovos-plugin-manager` gives the plugin only the options that its `get_tts` method declares by name.
+Other options have no effect.
+When a request names no voice, `ovos-plugin-manager` passes the configured voice, or `default`.
 
-Defined in `ovos_tts_server/__init__.py`.
+Some routes send a value even when the client sends none:
 
-## Languages
+| Route | Value sent |
+| :--- | :--- |
+| Google Cloud TTS | `lang` is `en-US` |
+| Amazon Polly | `voice` is `Joanna` |
+| Deepgram Aura | `voice` is `aura-asteria-en` |
 
-`engine.langs` returns the plugin's `available_languages`, or a single-element list with the wrapper's default language (from config, global `lang`, or `mul`) when the plugin reports none. `GET /status` (`langs` / `default_lang`) and the ElevenLabs `/v1/models` listing surface this value.
+Not every plugin accepts these names. See [API compatibility](api-compatibility.md).
 
-## Voices
+## Audio cache
 
-`engine.voices` is populated from the loaded plugin's `available_voices` attribute, if present (a list of strings or dicts). Otherwise it is empty. Routers that expose a voices listing (for example ElevenLabs `/v1/voices`) read this list directly and fall back to a single `"default"` entry when the plugin reports none.
+`ovos-plugin-manager` caches the audio of each sentence. A repeated sentence returns the cached file.
+Another synthesis option, for example a speed, does not change the cache key.
+
+Without `--cache`, the files go to a temporary directory.
+With `--cache`, they go to `mycroft/<plugin>/<voice>/<lang>` below the XDG cache directory, `~/.cache` by default.
+The server reads those files again after a restart.
+The `preloaded_cache` key of the plugin block selects another directory.
 
 ---
-[Home](index.md) · [API Compatibility →](api-compatibility.md)
+[Home](index.md) · [Next →](http-api.md)

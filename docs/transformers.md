@@ -1,37 +1,72 @@
-# Transformer Pipelines
+# Transformer pipelines
 
-The server can run OVOS transformer plugins around synthesis. Both hooks live in the engine wrapper, so every surface gets them: native endpoints, all vendor-compat routers, the websocket streaming routes, MCP, and UTCP.
+<!-- agent-hint
+covers: the dialog and TTS transformer chains that run around synthesis
+source: ovos_tts_server/__init__.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/configuration.md
+-->
 
-- **Dialog transformers** rewrite the utterance text before synthesis.
-- **TTS transformers** post-process the synthesized audio before the server serves it. They run on a temporary copy. The plugin's audio cache is never mutated, so cache hits never serve pre-transformed audio.
+This page shows how to change the text before synthesis, or the audio after it, for all clients of the server.
 
-## Configuration
+The server runs two kinds of OpenVoiceOS transformer plugin:
 
-Loading is config-gated and opt-in, through the standard mycroft.conf sections. With no config, the server behaves exactly as before:
+- A **dialog transformer** rewrites the text before synthesis.
+- A **TTS transformer** changes the audio file after synthesis.
+
+Both run for every request: native endpoints, vendor routes, WebSocket routes, MCP and UTCP.
+A plugin loads only when its name is in the `mycroft.conf` section for its kind.
+
+## Example
+
+This example changes the pitch of all audio with the SoX plugin. The plugin needs the `sox` program.
+The command selects the prerelease, because the plugin has no stable release.
+
+```bash
+uv pip install --prerelease=allow ovos-tts-transformer-sox-plugin
+```
 
 ```json
 {
-  "dialog_transformers": {
-    "ovos-dialog-transformer-openai-plugin": {"rewrite_prompt": "rewrite the text as if you were explaining it to a 5 year old"}
-  },
   "tts_transformers": {
-    "ovos-tts-transformer-sox-plugin": {"pitch": 300}
+    "ovos-tts-transformer-sox-plugin": {
+      "default_effects": {
+        "pitch": {"n_semitones": 3}
+      }
+    }
   }
 }
 ```
 
-Chains run in ascending priority order (OVOS-TRANSFORM §4). An explicit `"order"` list in a section wins over priorities. See the [ovos-plugin-manager transformer docs](https://github.com/OpenVoiceOS/ovos-plugin-manager/blob/dev/docs/transformers.md) for the full contract.
+A dialog transformer has its own section. This one is in the
+[ovos-openai-plugin](https://github.com/OpenVoiceOS/ovos-openai-plugin) package.
+With the OpenAI service, it needs your API key in `key`.
 
-## When to use a transformer
+```json
+{
+  "dialog_transformers": {
+    "ovos-dialog-transformer-openai-plugin": {
+      "key": "<your API key>",
+      "rewrite_prompt": "rewrite the text for a child of five years"
+    }
+  }
+}
+```
 
-A dialog transformer on the server means the server synthesizes different text than the client sent. From the client's perspective that is unexpected: a request for "the CPU is at 95 percent" comes back as audio saying something else. Enable one on purpose, for a clear reason:
+## Order and behavior
 
-- **Global tone or persona.** Enable one dialog transformer here and every device, app, and vendor-SDK client that synthesizes through this server gets the same voice personality, fleet-wide, with no client changes.
-- **Global audio post-processing.** A tts transformer here applies the same effect (pitch, speed, loudness normalization) to every response.
+- A plugin with a lower `priority` number runs first.
+- An `order` list in a section replaces the priorities. A plugin that is not in the list does not run.
+- `"active": false` in a plugin block turns that plugin off.
+- TTS transformers get a copy of the audio file, so the cache keeps the original audio.
+- Dialog transformers run before the cache, so the cache holds the audio of the new text.
 
-If the effect should instead apply per device (one speaker needs a boost, one room needs a different pitch), run the transformer on that device (ovos-audio or a HiveMind satellite), not here. Never enable the same plugin on both sides, or the server applies it twice.
+## Server or device
 
-Dialog transformation happens before the TTS cache, so the cache keys on the transformed text and stays consistent.
+A dialog transformer on the server speaks other text than the client sent. All devices and clients get that change.
+To change only one device, run the transformer on that device or on that HiveMind satellite.
+Do not enable the same plugin on both sides, because it then runs two times.
 
 ---
-[← API Compatibility](api-compatibility.md) · [Home](index.md) · [Audio Formats →](audio-formats.md)
+[← Audio formats](audio-formats.md) · [Home](index.md) · [Next →](ai-agents.md)

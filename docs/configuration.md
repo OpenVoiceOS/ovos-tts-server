@@ -90,11 +90,19 @@ Not every plugin accepts these names. See [API compatibility](api-compatibility.
 ## Audio cache
 
 `ovos-plugin-manager` caches the audio of each sentence. A repeated sentence returns the cached file.
-Another synthesis option, for example a speed, does not change the cache key.
+By default, the cache key holds only the plugin, voice, language and text.
+A request that changes only another synthesis option, for example a speed, then gets the earlier audio.
+A plugin can add its own options to the key.
 
 Without `--cache`, the files go to a temporary directory.
 With `--cache`, they go to `mycroft/<plugin>/<voice>/<lang>` below the XDG cache directory, `~/.cache` by default.
 The server reads those files again after a restart.
+
+`<lang>` is the `lang` of the request when the plugin accepts that option. Otherwise it is the global `lang` key.
+`--lang` and `tts.<plugin>.lang` do not change it.
+Delete the cache directory when you change one of these two.
+If you do not, a repeated sentence can keep the audio of the earlier language.
+
 The `preloaded_cache` key of the plugin block selects another directory.
 
 ---

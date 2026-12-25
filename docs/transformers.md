@@ -20,28 +20,15 @@ A plugin loads only when its name is in the `mycroft.conf` section for its kind.
 
 ## Example
 
-This example changes the pitch of all audio with the SoX plugin. The plugin needs the `sox` program.
-The command selects the prerelease, because the plugin has no stable release.
-
-```bash
-uv pip install --prerelease=allow ovos-tts-transformer-sox-plugin
-```
-
-```json
-{
-  "tts_transformers": {
-    "ovos-tts-transformer-sox-plugin": {
-      "default_effects": {
-        "pitch": {"n_semitones": 3}
-      }
-    }
-  }
-}
-```
-
-A dialog transformer has its own section. This one is in the
+This example rewrites the text with a language model. The dialog transformer is in the
 [ovos-openai-plugin](https://github.com/OpenVoiceOS/ovos-openai-plugin) package.
 With the OpenAI service, it needs your API key in `key`.
+The command selects the prerelease, because the stable release of the package does not accept
+`ovos-plugin-manager` 3.
+
+```bash
+uv pip install --prerelease=allow ovos-openai-plugin
+```
 
 ```json
 {
@@ -53,6 +40,19 @@ With the OpenAI service, it needs your API key in `key`.
   }
 }
 ```
+
+A TTS transformer has its own section. Use the entry point name of the plugin as the key,
+and put the settings of the plugin in the block:
+
+```json
+{
+  "tts_transformers": {
+    "<plugin name>": {}
+  }
+}
+```
+
+The [technical manual](https://openvoiceos.github.io/beta-technical-manual/tts-transformers/) lists TTS transformer plugins.
 
 ## Order and behavior
 

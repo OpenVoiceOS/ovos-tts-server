@@ -8,7 +8,7 @@ a router mounted under `/google-tts/`.
 Two test surfaces here:
 
 1. `TestGoogleTTSSDK_AtRoot` — uses the official SDK against an app that
-   mounts the router with NO prefix. Proves the wire format matches what
+   adds the prefix to each request path. Proves the wire format matches what
    the SDK sends/expects. In production, use a reverse proxy to expose
    `/v1/text:synthesize` at the SDK's expected URL.
 
@@ -32,21 +32,23 @@ def _register_prefixed(app, engine):
     app.include_router(make_google_tts_router(engine))
 
 
-def _register_at_root(app, engine):
-    """Mount the same handlers at the root (no prefix) so the Google SDK
-    can find /v1/text:synthesize directly."""
-    from fastapi import APIRouter
-    from ovos_tts_server.routers.google_tts import make_google_tts_router
+class _AddGooglePrefix:
+    """Add the /google-tts prefix to each request path, as a reverse proxy does."""
 
-    prefixed = make_google_tts_router(engine)
-    root = APIRouter()
-    for route in prefixed.routes:
-        # strip the "/google-tts" prefix
-        if route.path.startswith("/google-tts"):
-            route.path = route.path[len("/google-tts"):] or "/"
-            route.path_format = route.path
-        root.routes.append(route)
-    app.include_router(root)
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            scope = {**scope, "path": "/google-tts" + scope["path"]}
+        await self.app(scope, receive, send)
+
+
+def _register_at_root(app, engine):
+    """Serve the router at the root, where the Google SDK looks for
+    /v1/text:synthesize."""
+    _register_prefixed(app, engine)
+    app.add_middleware(_AddGooglePrefix)
 
 
 # ---------- TLS-bypass shim for the SDK ----------
@@ -90,7 +92,7 @@ def google_client(root_url, _https_to_http_patch):
 
 class TestGoogleTTSSDK_AtRoot:
     """Drive the official google-cloud-texttospeech SDK against an
-    unprefixed mount, proving wire-level drop-in compatibility."""
+    unprefixed address, proving wire-level drop-in compatibility."""
 
     def test_synthesize_mp3(self, google_client):
         from google.cloud import texttospeech

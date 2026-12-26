@@ -1,196 +1,95 @@
 # OpenVoiceOS TTS Server
 
+<!-- agent-hint
+covers: what ovos-tts-server does, install, start, client configuration and the links into docs/
+source: ovos_tts_server/__main__.py, ovos_tts_server/__init__.py, pyproject.toml
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
+
 [![PyPI](https://img.shields.io/pypi/v/ovos-tts-server)](https://pypi.org/project/ovos-tts-server/)
-[![Python](https://img.shields.io/pypi/pyversions/ovos-tts-server)](https://pypi.org/project/ovos-tts-server/)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE.md)
 
-`ovos-tts-server` turns any [OVOS TTS plugin](https://github.com/OpenVoiceOS) into a microservice. It is a small, stateless [FastAPI](https://fastapi.tiangolo.com/) app that exposes text-to-speech over HTTP.
+`ovos-tts-server` serves an [OpenVoiceOS](https://github.com/OpenVoiceOS) text-to-speech (TTS) plugin over HTTP.
+One server loads one plugin.
 
-- **Plugin-agnostic.** Serve Piper, Coqui, Azure, or any OVOS TTS plugin behind one HTTP API.
-- **Cloud-API compatibility.** The server also speaks the ElevenLabs, OpenAI, Coqui, Google, Amazon Polly, Azure, MaryTTS, Cartesia, Deepgram Aura, and PlayHT APIs, so existing clients and SDKs work unmodified. See [API compatibility](docs/api-compatibility.md).
-- **Stateless.** Each request loads nothing extra. This suits containers and horizontal scaling.
-- **Format conversion.** The server returns WAV by default, or mp3/ogg/flac/... with the optional `[audio]` extra.
-
----
+The server has its own endpoints and compatibility routes for ElevenLabs, OpenAI, Coqui, Google Cloud TTS,
+Amazon Polly, Azure, MaryTTS, Cartesia, Deepgram Aura and PlayHT clients.
+It also publishes a UTCP manual, and it can serve MCP to AI agents.
 
 ## Install
 
 ```bash
-pip install --pre ovos-tts-server
-
-# Optional: enable non-WAV output (mp3, ogg, flac, ...) via pydub
-pip install --pre "ovos-tts-server[audio]"
+uv pip install --prerelease=allow ovos-tts-server ovos-tts-plugin-espeakng
 ```
 
-You also need at least one TTS plugin, for example [Piper](https://github.com/OpenVoiceOS/ovos-tts-plugin-piper):
+The command selects the prerelease, because the stable release on PyPI lacks parts that these pages describe.
+The transformer pipelines and `/v2/synthesize/json` are two of those parts.
 
-```bash
-pip install --pre ovos-tts-plugin-piper
-```
+The server needs one TTS plugin. This example uses the
+[espeak-ng plugin](https://github.com/OpenVoiceOS/ovos-tts-plugin-espeakng).
+That plugin also needs the `espeak-ng` program on the system.
+
+| Extra | What it adds |
+| :--- | :--- |
+| `ovos-tts-server[audio]` | `pydub`, for MP3, Ogg and FLAC output on the compatibility routes |
+| `ovos-tts-server[mcp]` | `fastmcp`, for the MCP endpoint |
+| `ovos-tts-server[playht]` | `pyht`, the PlayHT client SDK |
 
 ## Quickstart
 
+Start the server:
+
 ```bash
-# Start the server with the Piper plugin
-ovos-tts-server --engine ovos-tts-plugin-piper
+ovos-tts-server --engine ovos-tts-plugin-espeakng
+```
 
-# Synthesize over HTTP
+`--engine` is required. The server listens on `0.0.0.0` port `9666`, so the network can reach it.
+It has no authentication. Add `--host 127.0.0.1` to accept only local clients.
+
+Ask it to speak from a second terminal:
+
+```bash
 curl "http://localhost:9666/v2/synthesize?utterance=hello%20world" -o hello.wav
+curl http://localhost:9666/status
 ```
 
-## Command line
+The first command writes the audio file of the plugin to `hello.wav`.
+The second command returns the plugin name, its languages, and the default language, model and voice.
 
-```
-ovos-tts-server [-h] [--engine ENGINE] [--port PORT] [--host HOST] [--cache] [--lang LANG] [--mcp]
-```
+## Use it from OpenVoiceOS
 
-| Option | Default | Description |
-| :--- | :--- | :--- |
-| `--engine ENGINE` | none | TTS plugin to load (for example `ovos-tts-plugin-piper`) |
-| `--port PORT` | `9666` | Port to bind |
-| `--host HOST` | `0.0.0.0` | Host/interface to bind |
-| `--cache` | off | Persist every synth to disk (cache across requests) |
-| `--lang LANG` | none | Overrides the plugin's configured language; falls back to the plugin's own configuration, or `mul`, when omitted |
-| `--mcp` | off | Serve MCP at `/mcp` (needs the `mcp` extra) |
-
-## Configuration
-
-The plugin is configured exactly as it would be inside the assistant, through `mycroft.conf`:
+The companion plugin [ovos-tts-plugin-server](https://github.com/OpenVoiceOS/ovos-tts-server-plugin)
+sends the speech of a device to your server. Put this in the `mycroft.conf` of the device,
+with the address of your server:
 
 ```json
 {
   "tts": {
-    "module": "ovos-tts-plugin-piper",
-    "ovos-tts-plugin-piper": {
-      "model": "alan-low"
+    "module": "ovos-tts-plugin-server",
+    "ovos-tts-plugin-server": {
+      "host": "http://192.168.1.10:9666"
     }
   }
 }
 ```
 
-See [docs/configuration.md](docs/configuration.md) for how voice and language flow from a request to the plugin.
-
-### Transformer pipelines
-
-The server can run OVOS transformer plugins around synthesis, on every endpoint (native, vendor-compat, websocket, MCP/UTCP). **Dialog transformers** rewrite the text before synthesis, and **tts transformers** post-process the audio. Enable them with the standard mycroft.conf sections:
-
-```json
-{
-  "dialog_transformers": {
-    "ovos-dialog-transformer-openai-plugin": {"rewrite_prompt": "reply in a cheerful tone"}
-  },
-  "tts_transformers": {
-    "ovos-tts-transformer-sox-plugin": {"pitch": 300}
-  }
-}
-```
-
-Enabling a dialog transformer server-side means the server deliberately synthesizes different text than the client sent. Use it to set a tone or persona globally, across every device using this server. See [docs/transformers.md](docs/transformers.md) for when to use server-side or device-side transformers, and how to avoid processing the text twice.
-
-## HTTP API
-
-The native OVOS endpoints:
-
-| Method | Path | Description |
-| :--- | :--- | :--- |
-| GET | `/status` | Plugin name, supported languages, default voice/model |
-| GET | `/v2/synthesize?utterance=<text>[&lang=...][&voice=...]` | Primary synthesis endpoint. Returns a WAV file |
-| GET | `/synthesize/<utterance>` | Legacy path-based synthesis endpoint |
-
-The server forwards any extra query parameter on the synthesis endpoints to the plugin as a synthesis option. CORS is enabled for all origins.
-
-```bash
-curl http://localhost:9666/status
-# {"status": "ok", "plugin": "ovos-tts-plugin-piper", "langs": ["en-us"], ...}
-```
-
-### Third-party API compatibility
-
-The server can also expose the same plugin behind drop-in compatibility endpoints for popular cloud TTS APIs. Each vendor lives under its own URL prefix, so every compat layer stays active at once with no path collisions. The server accepts auth tokens and API keys but ignores them silently; put real auth in a reverse proxy if you need it.
-
-| Vendor | Prefix | Key endpoint |
-| :--- | :--- | :--- |
-| ElevenLabs | `/elevenlabs` | `POST /v1/text-to-speech/{voice_id}` |
-| OpenAI | `/openai` | `POST /v1/audio/speech` |
-| Coqui | `/coqui` | `GET /api/tts` |
-| Google Cloud TTS | `/google-tts` | `POST /v1/text:synthesize` |
-| Amazon Polly | `/amazon-polly` | `POST /v1/speech`, `GET /v1/voices` |
-| Azure TTS | `/azure-tts` | `POST /cognitiveservices/v1` |
-| MaryTTS | `/marytts` | `GET/POST /process` (plus root aliases) |
-| Cartesia | `/cartesia` | `POST /tts/bytes` |
-| Deepgram Aura | `/deepgram` | `POST /v1/speak?model=...` |
-| PlayHT | `/playht` | `POST /api/v2/tts/stream` (plus `pyht` SDK auth) |
-
-**Kokoro / kokoro-fastapi** clients are OpenAI-compatible and need no dedicated prefix. Point them at `/openai/v1/audio/speech`.
-
-Most official SDKs accept a custom base URL. Point them at `http://<host>:9666/<prefix>` and they work unmodified. See [docs/api-compatibility.md](docs/api-compatibility.md) for per-vendor endpoints, parameters, SDK snippets, and curl examples.
-
-## Python API
-
-```python
-from ovos_tts_server import start_tts_server
-
-app, engine = start_tts_server("ovos-tts-plugin-piper", cache=False)
-# `app` is a FastAPI instance: mount it, test it, or run it with uvicorn
-```
-
-`create_app(tts_engine)` is also available if you want to build and inject the `TTSEngineWrapper` yourself.
-
-## Docker
-
-Build a small image that serves any plugin:
-
-```dockerfile
-FROM python:3.11-slim
-
-RUN pip install --no-cache-dir --pre "ovos-tts-server[audio]" {PLUGIN_HERE}
-
-ENTRYPOINT ["ovos-tts-server", "--engine", "{PLUGIN_HERE}", "--cache"]
-```
-
-```bash
-docker build . -t my_ovos_tts_plugin
-docker run -p 8080:9666 my_ovos_tts_plugin
-curl "http://localhost:8080/v2/synthesize?utterance=hello" -o hello.wav
-```
-
-Each plugin can ship its own Dockerfile in its repository, using `ovos-tts-server`.
-
-## Companion plugin
-
-Consume this server from a voice assistant with the [companion TTS plugin](https://github.com/OpenVoiceOS/ovos-tts-server-plugin).
-
-## Development
-
-```bash
-pip install -e ".[audio,test,mcp]"
-pytest test/ -v
-```
+With no `host`, that plugin uses public OpenVoiceOS servers.
 
 ## Documentation
 
-- [API compatibility reference](docs/api-compatibility.md): every vendor prefix, endpoint, and SDK snippet
-- [Voice & language configuration](docs/configuration.md): how requests map to the plugin
-- [Transformer pipelines](docs/transformers.md): dialog/tts transformer plugins around synthesis
-- [Audio format conversion](docs/audio-formats.md): `convert_audio()` and the `[audio]` extra
-- [AI agents (MCP and UTCP)](docs/ai-agents.md): connect Claude Code, Claude Desktop, opencode, Mistral Vibe, OVOS agents and UTCP clients
-- [Architecture overview](docs/index.md): classes, entry points, request flow
-
----
-
-## AI agent integration
-
-The server works as a tool for AI agents. `GET /utcp` always serves a [UTCP](https://www.utcp.io/) manual. Start the server with `--mcp` and install the `mcp` extra to serve an [MCP](https://modelcontextprotocol.io/) endpoint at `/mcp`:
-
-```bash
-pip install --pre "ovos-tts-server[mcp]"
-ovos-tts-server --engine ovos-tts-plugin-piper --mcp
-claude mcp add --transport http ovos-tts http://localhost:9666/mcp
-```
-
-[AI agents (MCP and UTCP)](docs/ai-agents.md) has recipes for Claude Code, Claude Desktop, opencode, Mistral Vibe, OVOS agents and UTCP clients, and the tool reference.
-
----
+| Page | What you get there |
+| :--- | :--- |
+| [Configuration](docs/configuration.md) | Command line options, `mycroft.conf` keys, voice, language and cache |
+| [HTTP API](docs/http-api.md) | The endpoints of the server itself |
+| [API compatibility](docs/api-compatibility.md) | Each compatibility route, its parameters and client code |
+| [Audio formats](docs/audio-formats.md) | Which format each request returns |
+| [Transformer pipelines](docs/transformers.md) | Text and audio plugins that run around synthesis |
+| [AI agents](docs/ai-agents.md) | MCP and UTCP, with client recipes |
+| [Python use](docs/python.md) | The classes and functions of the package |
+| [Docker](docs/custom-container.md) | The container image and how to change its plugin |
+| [OpenVoiceOS technical manual](https://openvoiceos.github.io/beta-technical-manual/tts-server/) | The TTS server in the OpenVoiceOS system |
 
 ## Credits
 
@@ -203,3 +102,7 @@ a fund established by [NLnet](https://nlnet.nl) with financial support from the
 European Commission's [Next Generation Internet](https://ngi.eu) programme, under
 the aegis of [DG Communications Networks, Content and Technology](https://commission.europa.eu/about-european-commission/departments-and-executive-agencies/communications-networks-content-and-technology_en)
 under grant agreement No [101135429](https://cordis.europa.eu/project/id/101135429).
+
+## License
+
+[Apache 2.0](LICENSE.md)

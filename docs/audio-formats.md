@@ -1,42 +1,61 @@
-# Audio Format Conversion
+# Audio formats
 
-TTS plugins produce WAV. When a client asks for another container (mp3, ogg, and others), the compat routers convert it with a single helper.
+<!-- agent-hint
+covers: which format each endpoint returns, and convert_audio()
+source: ovos_tts_server/audio_utils.py, ovos_tts_server/routers/
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/api-compatibility.md
+-->
 
-## `convert_audio(wav_path, fmt)`: `ovos_tts_server/audio_utils.py`
+This page tells you which audio format a request returns, and what to install for it.
 
-```python
-def convert_audio(wav_path: str, fmt: str) -> Tuple[bytes, str]:
-    ...
-```
+A TTS plugin writes one format, usually WAV or MP3.
 
-**Returns:** `(audio_bytes, mime_type)`.
+| Endpoints | Format of the answer |
+| :--- | :--- |
+| Native endpoints, MCP and UTCP | The format of the plugin |
+| Coqui and MaryTTS | The format of the plugin, always labelled `audio/wav` |
+| ElevenLabs, OpenAI, Google, Polly, Azure, Cartesia, Deepgram and PlayHT | The format that the request selects |
 
-### Format handling
-
-| `fmt` value | Behavior | MIME type |
-| :--- | :--- | :--- |
-| `"wav"` or `"pcm"` | WAV bytes returned directly (no conversion) | `audio/wav` |
-| `"mp3"` | pydub export as MP3 | `audio/mpeg` |
-| `"ogg"` | pydub export as OGG | `audio/ogg` |
-| `"flac"` | pydub export as FLAC | `audio/flac` |
-| `"aac"` | pydub export as AAC | `audio/aac` |
-| any other | pydub export, MIME `audio/<fmt>` | `audio/<fmt>` |
-
-The function lower-cases the `fmt` argument before matching.
-
-### `pydub` is optional
-
-`pydub` lives in the `[audio]` extra (`[project.optional-dependencies] audio = ["pydub"]`). Install it to enable non-WAV output:
+## Install for conversion
 
 ```bash
-pip install --pre "ovos-tts-server[audio]"
+uv pip install --prerelease=allow "ovos-tts-server[audio]"
 ```
 
-When `pydub` is absent, any non-WAV request degrades gracefully. The server returns the original WAV bytes with MIME type `audio/wav`. The request still succeeds; the client simply receives WAV instead of the requested container.
+The command selects the prerelease, because the stable release cannot convert plugin audio that is not WAV.
 
-### Vendor format strings
+The `audio` extra installs `pydub`. Install the `ffmpeg` program too: `pydub` uses it for compressed formats.
+Without `pydub`, a request for a compressed format gets WAV audio.
+The content type is then `audio/wav`, except on the Polly route, which keeps the type of the requested format.
 
-Each compat router normalizes its vendor's format identifier to one of the `fmt` values above before calling `convert_audio()`, for example ElevenLabs' `mp3_44100_128` to `mp3`, Google's `LINEAR16` to `wav`, Polly's `ogg_vorbis` to `ogg`. [api-compatibility.md](api-compatibility.md) documents those mappings per vendor.
+When the plugin writes a format other than WAV, a converting route first changes it to WAV.
+This step needs the `ffmpeg` program.
+
+The ElevenLabs `pcm_*` and `ulaw_*` formats need no `pydub`.
+
+## `convert_audio`
+
+The vendor routes call `convert_audio(wav_path, fmt)` in `ovos_tts_server.audio_utils`.
+It returns the audio bytes and the content type. It reads `fmt` without regard to case.
+
+`wav` and `pcm` return a WAV file with the type `audio/wav`. Each other value is a `pydub` export format.
+
+<!-- check: map audio_utils.py _AUDIO_MIME_TYPES -->
+| `fmt` | Content type |
+| :--- | :--- |
+| `wav` | `audio/wav` |
+| `mp3` | `audio/mpeg` |
+| `ogg` | `audio/ogg` |
+| `flac` | `audio/flac` |
+| `aac` | `audio/aac` |
+
+A value that is not in the table gets the type `audio/<fmt>`.
+
+Do not request `aac`. `ffmpeg` has no output format with that name, so with `pydub` installed the request fails with status `500`.
+Use `mp3`, `ogg`, `opus` or `flac`.
+See [issue #187](https://github.com/OpenVoiceOS/ovos-tts-server/issues/187).
 
 ---
-[← Transformers](transformers.md) · [Home](index.md)
+[← API compatibility](api-compatibility.md) · [Home](index.md) · [Next →](transformers.md)

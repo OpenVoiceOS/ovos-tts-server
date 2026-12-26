@@ -1,77 +1,66 @@
-# Custom containers for ovos-tts-server
+# Docker
 
-The base image provides only the server framework.  Swap in any OVOS TTS plugin
-by layering it on top of the base image.
+<!-- agent-hint
+covers: the Dockerfile and compose file of the repository, and an image with another plugin
+source: Dockerfile, docker-compose.yml, config/mycroft.conf
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/configuration.md
+-->
 
-## Quick example: Piper (local neural TTS, no API key needed)
+This page shows how to run the server in a container, with the plugin that you want.
 
-```dockerfile
-FROM ghcr.io/openvoiceos/ovos-tts-server:dev
+## The compose file
 
-RUN pip install --no-cache-dir --pre ovos-tts-plugin-piper
-
-COPY config/mycroft.conf /config/mycroft/mycroft.conf
-
-CMD ["--engine", "ovos-tts-plugin-piper", \
-     "--host", "0.0.0.0", "--port", "9666", "--cache"]
-```
-
-`config/mycroft.conf` for this image:
-
-```json
-{
-  "tts": {
-    "module": "ovos-tts-plugin-piper",
-    "ovos-tts-plugin-piper": {
-      "model": "alan-low",
-      "cache": true
-    }
-  }
-}
-```
-
-Build and run:
+Run this in a clone of the repository:
 
 ```bash
-docker build -t my-tts-piper .
-docker run -p 8080:9666 my-tts-piper
-curl "http://localhost:8080/v2/synthesize?utterance=hello+world" -o hello.wav
+docker compose up --build --wait
+curl "http://localhost:8080/v2/synthesize?utterance=hello" -o hello.wav
 ```
 
-## Compose override for the custom image
+The compose file builds the image from the `Dockerfile` and gives it the tag `ghcr.io/openvoiceos/ovos-tts-server:dev`.
+No workflow in the repository publishes that image.
+It maps host port `8080` to port `9666`, and mounts `./config` as the configuration directory.
 
-Create `docker-compose.override.yml` alongside the root `docker-compose.yml`:
+The container loads `ovos-tts-plugin-server`, which is a client of another TTS server.
+The file `config/mycroft.conf` names no `host`, so **the container sends your text to public OpenVoiceOS servers**.
+To use your own server, add `host` to the `ovos-tts-plugin-server` block in that file.
 
-```yaml
-services:
-  ovos-tts:
-    build: .
-    image: my-tts-piper
-    command:
-      - "--engine"
-      - "ovos-tts-plugin-piper"
-      - "--host"
-      - "0.0.0.0"
-      - "--port"
-      - "9666"
-      - "--cache"
-    volumes:
-      - ./config:/config/mycroft
-      - tts-cache:/tmp/tts_cache
+## The Dockerfile
 
-volumes:
-  tts-cache:
+The image installs `ovos-tts-server[audio]` and `ovos-tts-plugin-server` from PyPI. It does not copy the clone.
+The install command selects stable releases, so the image lacks the parts that only a prerelease has.
+
+The entry point sets `--host` and `--port`, but no `--engine`. Give the engine after the image name:
+
+```bash
+docker build -t ovos-tts-server .
+docker run -p 8080:9666 ovos-tts-server --engine ovos-tts-plugin-server
 ```
 
-Run with `docker compose up`.
+## An image with another plugin
 
-## Other plugin options
+Build the base image as above. Then make a second `Dockerfile` in another directory:
 
-| Plugin | Notes |
-|---|---|
-| `ovos-tts-plugin-piper` | Fast neural TTS, many voices and languages |
-| `ovos-tts-plugin-mimic3` | Mycroft Mimic 3, lightweight |
+```dockerfile
+FROM ovos-tts-server
 
-## MCP and UTCP
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng
+RUN pip install --no-cache-dir --pre --upgrade "ovos-tts-server[audio,mcp]" ovos-tts-plugin-espeakng
 
-`GET /utcp` needs no change to the image. To serve MCP, install `ovos-tts-server[mcp]` in the image and add `--mcp` to the start command. [AI agents: Docker](ai-agents.md#docker) has the steps.
+CMD ["--engine", "ovos-tts-plugin-espeakng"]
+```
+
+`--pre` selects the prerelease of the server, which has the parts that these pages describe.
+The `mcp` extra lets you add `--mcp` to the command.
+
+```bash
+docker build -t ovos-tts-espeakng .
+docker run -p 8080:9666 ovos-tts-espeakng
+```
+
+To keep the audio cache, add `--cache` to the command and mount a volume at `/root/.cache`.
+
+---
+[← Python use](python.md) · [Home](index.md)

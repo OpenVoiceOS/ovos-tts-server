@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.15.6a2](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.6a2) (2026-12-26)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.6a1...1.15.6a2)
+
+**Merged pull requests:**
+
+- test: serve the Google routes at the root without a change of route objects [\#189](https://github.com/OpenVoiceOS/ovos-tts-server/pull/189) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.15.6a1](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.6a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.5a2...1.15.6a1)

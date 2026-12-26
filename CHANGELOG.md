@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.15.6a3](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.6a3) (2026-12-26)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.6a2...1.15.6a3)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#188](https://github.com/OpenVoiceOS/ovos-tts-server/pull/188) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.15.6a2](https://github.com/OpenVoiceOS/ovos-tts-server/tree/1.15.6a2) (2026-12-26)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-tts-server/compare/1.15.6a1...1.15.6a2)

@@ -53,5 +53,9 @@ It returns the audio bytes and the content type. It reads `fmt` without regard t
 
 A value that is not in the table gets the type `audio/<fmt>`.
 
+Do not request `aac`. `ffmpeg` has no output format with that name, so with `pydub` installed the request fails with status `500`.
+Use `mp3`, `ogg`, `opus` or `flac`.
+See [issue #187](https://github.com/OpenVoiceOS/ovos-tts-server/issues/187).
+
 ---
 [← API compatibility](api-compatibility.md) · [Home](index.md) · [Next →](transformers.md)

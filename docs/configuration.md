@@ -103,7 +103,9 @@ The server reads those files again after a restart.
 Delete the cache directory when you change one of these two.
 If you do not, a repeated sentence can keep the audio of the earlier language.
 
-The `preloaded_cache` key of the plugin block selects another directory.
+The `preloaded_cache` key of the plugin block selects another directory. All voices and languages then share that one directory,
+and the file name comes only from the text. A repeated sentence can then return the audio of another voice or language.
+Use this key only when the server speaks with one voice and one language.
 
 ---
 [Home](index.md) · [Next →](http-api.md)
